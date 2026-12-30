@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Сердце из тёплых слов</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#160e20;color:#fff0f5;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center}
+main{width:min(100%,1000px);padding:24px 18px 30px;text-align:center}
+.eyebrow{font-size:11px;letter-spacing:.28em;color:#e5a1b9;text-transform:uppercase}
+h1{font-family:Georgia,serif;font-weight:400;font-size:clamp(28px,5vw,48px);margin:8px 0 2px}
+.stage{position:relative;margin:18px auto 0;border:1px solid #553449;border-radius:26px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#442237 0%,#28172c 50%,#1b1123 100%);box-shadow:0 20px 70px #08040d80}
+canvas{display:block;width:100%;height:auto;aspect-ratio:900/620}
+.controls{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}
+button{font:inherit;font-weight:600;color:#291322;background:#f6b6cb;border:0;border-radius:30px;padding:12px 23px;cursor:pointer}
+button:focus-visible{outline:2px solid white;outline-offset:4px}
+.status{color:#d6aabd;font-size:13px;min-width:135px}
+footer{font-size:12px;color:#b494a8;margin-top:15px}
+body{min-height:var(--tg-viewport-stable-height,100vh);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button.secondary{background:#382338;color:#ffd2e0;border:1px solid #795169}
+@media(max-width:500px){
+ main{padding:18px 12px 24px}
+ .stage{margin-top:14px;border-radius:20px}
+ .controls{gap:8px;margin-top:14px}
+ button{padding:10px 15px;font-size:14px}
+ .status{width:100%}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">Личная открытка</div>
+<h1>Сердце из тёплых слов</h1>
+<div class="stage"><canvas id="art" width="900" height="620" role="img" aria-label="Анимированное сердце из тёплых слов, превращающееся в надпись Я тебя люблю из признаний на разных языках"></canvas></div>
+<div class="controls"><button id="replay">Повторить открытку</button><button class="secondary" id="pause">Пауза</button><button class="secondary" id="share" hidden>Поделиться</button><span class="status" id="status" aria-live="polite"></span></div>
+<footer>Признания на разных языках мира</footer>
+</main>
+<script>
+const canvas=document.getElementById('art'),ctx=canvas.getContext('2d');
+const tg=window.Telegram?.WebApp;
+if(tg){
+ tg.ready();tg.expand();
+ try{tg.setHeaderColor('#160e20');tg.setBackgroundColor('#160e20')}catch(e){}
+}
+const share=document.getElementById('share');
+if(location.protocol==='https:'){
+ share.hidden=false;
+ share.onclick=()=>{
+  const url=location.origin+location.pathname;
+  const link='https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent('Для тебя 💗');
+  if(tg?.openTelegramLink)tg.openTelegramLink(link);
+  else window.open(link,'_blank','noopener');
+ };
+}
+const W=900,H=620;
+const warm=[
+ 'нежность','тепло','счастье','улыбка','объятия','радость','свет','забота',
+ 'вдохновение','доверие','весна','уют','чудо','близость','мечта','солнце',
+ 'ласка','вместе','добро','вера','надежда','восторг','любовь','сокровище',
+ 'гармония','спокойствие','сказка','счастливый миг','восхищение','вдохновение',
+ 'родная душа','дорогой человек','сияние','звёзды','рассвет','поцелуй','сердце',
+ 'милый взгляд','волшебство','лепестки','бабочки','лунный свет','оберег',
+ 'верность','понимание','уважение','благодарность','доброта','искренность',
+ 'теплота','нежный голос','тихий вечер','солнечный день','сладкий сон',
+ 'весёлый смех','сияющие глаза','приятный сюрприз','красота','очарование',
+ 'вдохновляешь','улыбайся','ты прекрасна','ты прекрасен','ты важна','ты важен',
+ 'ты мой свет','ты моё счастье','ты моя радость','мне тепло с тобой',
+ 'рядом с тобой','берегу тебя','ценю тебя','верю в тебя',
+ 'люблю твой смех','люблю твой взгляд','люблю твой голос','спасибо за тебя',
+ 'самый родной','самая родная','моя звезда','моё солнце','моя нежность',
+ 'моё чудо','моя мечта','мой ангел','светлая душа','лучик солнца',
+ 'утро с тобой','вечер вдвоём','рука в руке','наши мечты','наши улыбки',
+ 'встреча','поэзия','мелодия','аромат роз','лепесток розы','капли дождя',
+ 'облака','радуга','птицы','цветение','тишь','заря','звездопад',
+ 'прикосновение','сердцебиение','волнующий миг','волшебный миг','навсегда'
+];
+const love=['Я тебя люблю','I love you','Je t’aime','Te amo','Ich liebe dich','Ti amo','Eu te amo','Seni seviyorum','愛してる','사랑해','我爱你','أحبك','Σ’ αγαπώ','Szeretlek','Kocham cię','Te iubesc','Jag älskar dig','Jeg elsker deg','Jeg elsker dig','Rakastan sinua','Volim te','Ljubim te','Miluji tě','Ľúbim ťa','Я кохаю тебе','Мен сені сүйемін','Мен сени сүйөм','Ես քեզ սիրում եմ','მიყვარხარ','אני אוהב אותך','मैं तुमसे प्यार करता हूँ','আমি তোমাকে ভালোবাসি','ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ','હું તને પ્રેમ કરું છું','मी तुझ्यावर प्रेम करतो','நான் உன்னை காதலிக்கிறேன்','నేను నిన్ను ప్రేమిస్తున్నాను','ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ','ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു','මම ඔයාට ආදරෙයි','ฉันรักคุณ','Tôi yêu bạn','Aku cinta kamu','Saya sayang awak','Mahal kita','မင်းကိုချစ်တယ်','ខ្ញុំស្រឡាញ់អ្នក','ຂ້ອຍຮັກເຈົ້າ','Tôi thương bạn','Ngiyakuthanda','Ke a go rata','Ndagukunda','Nakupenda','Ina son ka','Mo nifẹ rẹ','Waan ku jeclahay','Aloha wau iā ʻoe','Ke aloha nei au iā ʻoe','Aroha au ki a koe','Te quiero','Maite zaitut','T’estimo','Quérote','Miluji tě','Obicham te','Те сакам','Волим те','Të dua','Es tevi mīlu','Aš tave myliu','Ma armastan sind','Mən səni sevirəm','Men seni sevaman','Ман туро дӯст медорам','من تو را دوست دارم','Ez ji te hez dikim','S’agapo','Nakupenda','Ich ha di gärn','Ek het jou lief','Ek is lief vir jou','Ndinokuda','Inħobbok','Tôi yêu em','Ich liebe dich','I love you'];
+let seed=2743;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+const path=new Path2D();
+for(let i=0;i<=240;i++){
+ let t=i/240*Math.PI*2;
+ let x=450+17*16*Math.pow(Math.sin(t),3);
+ let y=292-17*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));
+ if(i===0)path.moveTo(x,y);else path.lineTo(x,y);
+}path.closePath();
+const words=[];
+let pool=[];
+function refill(){
+ pool=warm.slice();
+ for(let i=pool.length-1;i>0;i--){let j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+}
+refill();
+ctx.font='16px Georgia';
+for(let y=100;y<581;y+=19){
+ let x=175+rand()*12;
+ while(x<725){
+  if(!pool.length)refill();
+  let placed=false;
+  for(let n=0;n<Math.min(12,pool.length);n++){
+   let word=pool[n],size=13+Math.floor(rand()*5);
+   ctx.font=size+'px Georgia';let width=ctx.measureText(word).width;
+   if(!(ctx.isPointInPath(path,x-3,y-size)&&ctx.isPointInPath(path,x+width+3,y-size)&&ctx.isPointInPath(path,x-3,y+3)&&ctx.isPointInPath(path,x+width+3,y+3)))continue;
+   words.push({word,x,y,size,color:['#ffc5d4','#ff9ebc','#ffe1e8','#f087aa','#f9b4c9'][Math.floor(rand()*5)],delay:rand()*1.8+(y-100)/430*1.6});
+   pool.splice(n,1);x+=width+9;placed=true;break;
+  }
+  if(!placed)x+=8;
+ }
+}
+const stars=Array.from({length:75},()=>({x:rand()*W,y:rand()*H,r:.5+rand()*1.3,p:rand()*6.28}));
+const mask=document.createElement('canvas');mask.width=W;mask.height=H;
+const m=mask.getContext('2d');
+function makeTitle(){
+ m.clearRect(0,0,W,H);m.fillStyle='white';m.textAlign='center';m.textBaseline='middle';
+ m.font='bold 112px Georgia, serif';m.fillText('Я ТЕБЯ',450,239);m.fillText('ЛЮБЛЮ',450,365);
+}
+makeTitle();
+const title=document.createElement('canvas');title.width=W;title.height=H;
+const q=title.getContext('2d');
+q.textBaseline='middle';
+for(let y=175,row=0;y<430;y+=13,row++){
+ let x=48+(row%2)*14;
+ while(x<855){
+  const phrase=love[Math.floor(rand()*love.length)];
+  q.font='12px system-ui, "Segoe UI", sans-serif';
+  q.fillStyle=['#ffd3df','#fff0f3','#ff9ebc','#ffbad0'][Math.floor(rand()*4)];
+  q.fillText(phrase,x,y);x+=q.measureText(phrase).width+8;
+ }
+}
+q.globalCompositeOperation='destination-in';q.drawImage(mask,0,0);q.globalCompositeOperation='source-over';
+const clamp=x=>Math.max(0,Math.min(1,x));
+let elapsed=0,previous=0,paused=false;
+const status=document.getElementById('status'),pause=document.getElementById('pause');
+function draw(time){
+ if(!previous)previous=time;
+ if(!paused)elapsed+=Math.min(50,time-previous)/1000;
+ previous=time;
+ ctx.clearRect(0,0,W,H);
+ for(const s of stars){
+  ctx.globalAlpha=.22+.16*Math.sin(time/1300+s.p);
+  ctx.fillStyle='#ffcbdd';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ let heartAlpha=1-clamp((elapsed-5.8)/1.1);
+ if(heartAlpha>0){
+  ctx.save();ctx.globalAlpha=heartAlpha*.16*clamp(elapsed/2);
+  ctx.fillStyle='#f66b9c';ctx.shadowColor='#ff6c9e';ctx.shadowBlur=38;ctx.fill(path);ctx.restore();
+  for(const w of words){
+   let a=clamp((elapsed-w.delay)/.65)*heartAlpha;
+   if(!a)continue;
+   ctx.globalAlpha=a;ctx.font=w.size+'px Georgia';ctx.fillStyle=w.color;
+   ctx.fillText(w.word,w.x,w.y);
+  }
+ }
+ let final=clamp((elapsed-6.5)/1.5);
+ if(final){
+  ctx.globalAlpha=final;ctx.shadowColor='#ff6e9c';ctx.shadowBlur=18;
+  ctx.drawImage(title,0,0);ctx.shadowBlur=0;
+  ctx.textAlign='center';ctx.font='18px Georgia';ctx.fillStyle='#ffd2e0';
+  ctx.fillText('На каждом языке — с любовью',450,468);ctx.textAlign='left';
+ }
+ ctx.globalAlpha=1;
+ const label=elapsed<5.8?'Собираем сердце…':elapsed<8?'Слова меняются…':'Признание готово';
+ if(status.textContent!==label)status.textContent=label;
+ requestAnimationFrame(draw);
+}
+document.getElementById('replay').onclick=()=>{elapsed=0;paused=false;pause.textContent='Пауза'};
+pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Продолжить':'Пауза'};
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){elapsed=9;paused=true;pause.textContent='Продолжить'}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
